@@ -1,0 +1,22 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {flowAnalysis}=require('../src/flow');
+const {advancedAnalysis}=require('../src/advanced');
+const {extendedAnalysis}=require('../src/extended');
+const {professionalAnalysis}=require('../src/professional');
+const {quantitativeAnalysis}=require('../src/quantitative');
+function candles(n=220){return Array.from({length:n},(_,i)=>{const close=100+i*.08+Math.sin(i/3)*1.3+Math.cos(i/11)*.4,open=close+Math.sin(i*1.7)*.22;return [String(1700000000000+i*3600000),open,Math.max(open,close)+.6,Math.min(open,close)-.7,close,500+i*2+(i%7)*19,0,0,'1'];});}
+const book={bids:[['100','4']],asks:[['101','5']]};
+test('flow analysis returns 120 metrics in 12 groups of 10 with unique ids',()=>{const r=flowAnalysis(candles());assert.equal(r.metricCount,120);assert.equal(r.groups.length,12);assert.equal(new Set(r.metrics.map(x=>x.id)).size,120);for(const g of r.groups)assert.equal(r.metrics.filter(x=>x.group===g).length,10)});
+test('flow metric identifiers do not overlap previous 360 metrics',()=>{const c=candles(),old=[...advancedAnalysis(c,book).metrics,...extendedAnalysis(c,book).metrics,...professionalAnalysis(c,book).metrics,...quantitativeAnalysis(c).metrics],ids=new Set(old.map(x=>x.id));assert.equal(old.length,360);assert.equal(flowAnalysis(c).metrics.filter(x=>ids.has(x.id)).length,0)});
+test('flow values are finite and key calculations match independent formulas',()=>{const c=candles(),r=flowAnalysis(c),get=id=>r.metrics.find(x=>x.id===id).value;assert.ok(Number.isFinite(get('flowReturn2')));assert.ok(Math.abs(get('flowReturn2')-((+c.at(-1)[4]/+c.at(-3)[4]-1)*100))<1e-10);assert.ok(get('flowDirectionPersistence5')>=0&&get('flowDirectionPersistence5')<=1);for(const m of r.metrics)assert.ok(m.value===null||Number.isFinite(m.value),m.id)});
+test('short, empty and malformed inputs preserve schema without throwing',()=>{for(const input of [[],null,candles(4),[['x','bad',1,2,3,4]]]){const r=flowAnalysis(input);assert.equal(r.metricCount,120);for(const m of r.metrics)assert.ok(m.value===null||Number.isFinite(m.value),m.id)}});
+test('flat series handles zero dispersion and no gaps safely',()=>{const c=Array.from({length:220},(_,i)=>[String(1700000000000+i*60000),100,101,99,100,50,0,0,'1']),r=flowAnalysis(c);for(const m of r.metrics)assert.ok(m.value===null||Number.isFinite(m.value),m.id);assert.equal(r.metrics.find(x=>x.id==='flowReturnDispersion21').value,0);assert.equal(r.metrics.find(x=>x.id==='flowCurrentOpenGap').value,0)});
+test('all 480 metrics across five analysis modules have globally unique identifiers',()=>{const c=candles(),all=[...advancedAnalysis(c,book).metrics,...extendedAnalysis(c,book).metrics,...professionalAnalysis(c,book).metrics,...quantitativeAnalysis(c).metrics,...flowAnalysis(c).metrics];assert.equal(all.length,480);assert.equal(new Set(all.map(x=>x.id)).size,480)});
+
+const {diagnosticsAnalysis}=require('../src/diagnostics');
+test('diagnostics analysis returns 120 metrics in 12 groups of 10 with unique identifiers',()=>{const r=diagnosticsAnalysis(candles());assert.equal(r.metricCount,120);assert.equal(r.groups.length,12);assert.equal(new Set(r.metrics.map(x=>x.id)).size,120);for(const g of r.groups)assert.equal(r.metrics.filter(x=>x.group===g).length,10);for(const m of r.metrics)assert.ok(m.value===null||Number.isFinite(m.value),m.id)});
+test('diagnostic identifiers do not overlap the previous 480 metrics',()=>{const c=candles(),old=[...advancedAnalysis(c,book).metrics,...extendedAnalysis(c,book).metrics,...professionalAnalysis(c,book).metrics,...quantitativeAnalysis(c).metrics,...flowAnalysis(c).metrics],ids=new Set(old.map(x=>x.id));assert.equal(old.length,480);assert.equal(diagnosticsAnalysis(c).metrics.filter(x=>ids.has(x.id)).length,0)});
+test('diagnostics handles empty, short and malformed inputs without throwing',()=>{for(const input of [[],null,candles(4),[['x','bad',1,2,3,4]]]){const r=diagnosticsAnalysis(input);assert.equal(r.metricCount,120);assert.equal(r.metrics.length,120);assert.ok(r.metrics.every(x=>x.value===null||Number.isFinite(x.value)))}});
+test('diagnostic calculations expose expected candle and return statistics',()=>{const c=candles(),r=diagnosticsAnalysis(c),get=id=>r.metrics.find(x=>x.id===id).value;assert.ok(get('diagBody1')!==null);assert.ok(get('diagCloseLoc1')>=0&&get('diagCloseLoc1')<=1);assert.ok(get('diagOverlap1')>=0&&get('diagOverlap1')<=1)});
