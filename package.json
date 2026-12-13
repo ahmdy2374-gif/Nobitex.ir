@@ -1,0 +1,13 @@
+{
+  "name": "cryptiq",
+  "version": "1.6.0",
+  "private": true,
+  "description": "Independent, read-only crypto market intelligence dashboard with rule-based decision assistant, decision-engine backtesting and walk-forward validation",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
